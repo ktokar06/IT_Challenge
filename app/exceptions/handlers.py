@@ -1,6 +1,7 @@
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.constants import messages
 from app.dto.response.error_response_dto import ErrorResponseDTO
@@ -15,6 +16,10 @@ def error_response(status_code: int, message: str) -> JSONResponse:
 
 def task_not_found_handler(request: Request, exc: TaskNotFoundError) -> JSONResponse:
     return error_response(status.HTTP_404_NOT_FOUND, str(exc))
+
+def database_error_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE if isinstance(exc, OperationalError) else status.HTTP_500_INTERNAL_SERVER_ERROR
+    return error_response(status_code, messages.DATABASE_ERROR)
 
 def bad_file_handler(request: Request, exc: StatisticsError) -> JSONResponse:
     logger.warning("%s %s: %s", request.method, request.url.path, exc)
@@ -35,6 +40,7 @@ def server_error_handler(request: Request, exc: Exception) -> JSONResponse:
     return error_response(status.HTTP_500_INTERNAL_SERVER_ERROR, messages.INTERNAL_ERROR)
 
 def register_handlers(app) -> None:
+    app.add_exception_handler(SQLAlchemyError, database_error_handler)
     app.add_exception_handler(TaskNotFoundError, task_not_found_handler)
     app.add_exception_handler(StatisticsError, bad_file_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
