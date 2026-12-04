@@ -1,5 +1,6 @@
 import csv
 import io
+import math
 
 from app.constants import messages
 from app.exceptions.statistics_error import StatisticsError
@@ -20,9 +21,12 @@ def calculate_statistics(text: str, column: str) -> dict:
     values = []
     for row in rows:
         try:
-            values.append(float(row[column]))
+            value = float(row[column])
         except (TypeError, ValueError):
             raise StatisticsError(messages.INVALID_VALUE.format(value=row[column], column=column))
+        if not math.isfinite(value):
+            raise StatisticsError(messages.NON_FINITE_VALUE.format(value=row[column], column=column))
+        values.append(value)
 
     logger.info("Прочитано значений в столбце '%s': %d", column, len(values))
     return {
